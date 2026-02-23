@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🏰 Knight Kingdom Clicker</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --gold: #FFD700; --gold2: #FFA500;
+  --green: #4CAF50; --red: #E53935; --purple: #9C27B0;
+  --panel: rgba(8,4,20,0.84);
+  --border: rgba(255,215,0,0.35);
+  --text: #f0e6c8;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width:100%; height:100%; font-family:'Nunito',sans-serif; background:#060312; color:var(--text); overflow:hidden; user-select:none; }
+
+/* Stars */
+#starfield { position:fixed; inset:0; z-index:0; pointer-events:none; }
+.star { position:absolute; border-radius:50%; background:white; animation:twinkle var(--d,3s) infinite alternate; }
+@keyframes twinkle { 0%{opacity:0.1;transform:scale(0.8);} 100%{opacity:0.9;transform:scale(1.2);} }
+
+/* ===== LAYOUT: 3 cols x 3 rows filling 100vw x 100vh ===== */
+#app {
+  position:fixed; inset:0; z-index:1;
+  display:grid;
+  grid-template-columns: 270px 1fr 270px;
+  grid-template-rows: 60px 1fr 110px;
+  width:100%; height:100%;
+}
+
+/* ──────── TOP BAR ──────── */
+#topbar {
+  grid-column:1/-1; grid-row:1;
+  display:flex; align-items:center; gap:10px;
+  background:linear-gradient(180deg,rgba(0,0,0,0.85),rgba(8,4,20,0.75));
+  border-bottom:2px solid var(--border);
+  padding:0 16px;
+  backdrop-filter:blur(14px);
+  z-index:10;
+}
+#topbar h1 {
+  font-family:'Lilita One',cursive; font-size:1.35rem;
+  color:var(--gold);
+  text-shadow:0 0 14px rgba(255,215,0,0.7),2px 2px 0 rgba(0,0,0,0.6);
+  white-space:nowrap; flex-shrink:0;
+}
+.top-stats { display:flex; gap:8px; flex:1; justify-content:center; flex-wrap:wrap; }
+.tp {
+  background:rgba(0,0,0,0.55); border:1.5px solid var(--border); border-radius:50px;
+  padding:3px 12px; font-size:0.78rem; font-weight:800;
+  display:flex; align-items:center; gap:4px; white-space:nowrap;
+}
+.tp .lbl { opacity:0.6; font-size:0.66rem; font-weight:600; }
+.tp .val { color:var(--gold); }
+#musicBtn {
+  flex-shrink:0; background:rgba(0,0,0,0.5); border:1.5px solid var(--border);
+  border-radius:50px; color:var(--text); padding:4px 12px;
+  font-size:0.75rem; font-weight:700; cursor:pointer; transition:all 0.2s; white-space:nowrap;
+}
+#musicBtn:hover { background:rgba(255,215,0,0.18); border-color:var(--gold); }
+#musicBtn.on { border-color:var(--green); color:#90ff90; }
+#vizWrap { display:flex; gap:2px; align-items:flex-end; height:16px; flex-shrink:0; }
+.vbar { width:3px; background:var(--gold); border-radius:2px; height:2px; opacity:0.75;
+  animation:vb var(--dur,.4s) ease-in-out infinite alternate; animation-play-state:paused; }
+@keyframes vb { 0%{height:2px;} 100%{height:var(--h,10px);} }
+
+/* ──────── LEFT PANEL ──────── */
+#leftPanel {
+  grid-column:1; grid-row:2/4;
+  background:var(--panel); border-right:2px solid var(--border);
+  display:flex; flex-direction:column; overflow:hidden; backdrop-filter:blur(16px);
+}
+
+/* ──────── RIGHT PANEL ──────── */
+#rightPanel {
+  grid-column:3; grid-row:2/4;
+  background:var(--panel); border-left:2px solid var(--border);
+  display:flex; flex-direction:column; overflow:hidden; backdrop-filter:blur(16px);
+}
+
+/* Panel section */
+.psec {
+  border-bottom:1px solid rgba(255,215,0,0.12);
+  padding:11px 13px; flex-shrink:0;
+}
+.psec.grow { flex:1; overflow:hidden; display:flex; flex-direction:column; border-bottom:none; }
+.stitle {
+  font-family:'Lilita One',cursive; font-size:0.88rem; color:var(--gold);
+  margin-bottom:8px; display:flex; align-items:center; gap:5px;
+}
+.sep { height:1px; background:rgba(255,215,0,0.1); flex-shrink:0; }
+
+/* ──────── CENTER SCENE ──────── */
+#centerArea { grid-column:2; grid-row:2; position:relative; overflow:hidden; }
+#worldScene {
+  width:100%; height:100%;
+  background:linear-gradient(to bottom,
+    #0d2744 0%,#173d6e 20%,#2166a8 35%,#87CEEB 46%,#b0e8ff 52%,
+    #4a9e30 52%,#3a7d25 68%,#2a6018 100%);
+  position:relative; overflow:hidden; cursor:pointer;
+}
+/* Sun */
+#worldScene::before { content:'☀️'; position:absolute; top:28px; right:110px; font-size:52px;
+  filter:drop-shadow(0 0 24px rgba(255,220,50,0.9)); animation:sunPulse 5s ease-in-out infinite; pointer-events:none; }
+@keyframes sunPulse { 0%,100%{filter:drop-shadow(0 0 22px rgba(255,220,50,0.8));} 50%{filter:drop-shadow(0 0 40px rgba(255,220,50,1));} }
+
+.cloud { position:absolute; font-size:2.4rem; animation:cloudDrift linear infinite; pointer-events:none; opacity:0.9; }
+@keyframes cloudDrift { 0%{left:-120px;} 100%{left:110%;} }
+
+.mt {
+  position:absolute; bottom:48%; width:0; height:0; border-style:solid; pointer-events:none; opacity:0.55;
+}
+#ground {
+  position:absolute; bottom:0; left:0; right:0; height:48%;
+  background:linear-gradient(to bottom,#3a7d25 0%,#2d6020 45%,#1e4014 100%);
+  pointer-events:none;
+}
+#ground::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:9px;
+  background:linear-gradient(to right,#5dba3a,#4aaa2a,#5dba3a,#3d9920,#5dba3a);
+}
+.path-div {
+  position:absolute; bottom:0; left:50%; transform:translateX(-50%);
+  width:110px; height:48%;
+  background:linear-gradient(to top,#7a5c10,#9a7420);
+  clip-path:polygon(28% 0%,72% 0%,100% 100%,0% 100%);
+  opacity:0.55; pointer-events:none;
+}
+
+/* Scene Farm */
+#sceneFarm { position:absolute; bottom:2%; left:1%; display:flex; gap:5px; align-items:flex-end; z-index:5; }
+.splot {
+  width:40px; height:34px; background:rgba(90,55,25,0.85);
+  border:2px solid rgba(255,200,100,0.35); border-radius:7px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.15rem; cursor:pointer; transition:transform 0.18s; z-index:5;
+}
+.splot:hover { transform:scale(1.14); }
+.splot.rdy { border-color:var(--gold); animation:plotGlow 0.65s infinite alternate; }
+@keyframes plotGlow { 0%{box-shadow:0 0 4px rgba(255,215,0,0.3);} 100%{box-shadow:0 0 14px rgba(255,215,0,0.95);} }
+
+/* Castle */
+#scenecastle {
+  position:absolute; right:2%; bottom:48%;
+  font-size:108px; filter:drop-shadow(0 8px 18px rgba(0,0,0,0.65));
+  animation:castleGlow 3.5s ease-in-out infinite; pointer-events:none;
+}
+@keyframes castleGlow { 0%,100%{filter:drop-shadow(0 8px 18px rgba(0,0,0,0.65));} 50%{filter:drop-shadow(0 8px 34px rgba(255,215,0,0.4));} }
+
+/* Hero */
+#hero {
+  position:absolute; left:50%; bottom:calc(48% + 4px); transform:translateX(-50%);
+  font-size:115px; cursor:pointer; z-index:20;
+  filter:drop-shadow(0 6px 28px rgba(255,215,0,1));
+  animation:heroFloat 2.8s ease-in-out infinite;
+  transition:filter 0.08s;
+}
+#hero:active { filter:drop-shadow(0 6px 45px rgba(255,215,0,1)) brightness(1.35); }
+@keyframes heroFloat {
+  0%,100%{ transform:translateX(-50%) translateY(0) rotate(-1deg); }
+  50%{ transform:translateX(-50%) translateY(-14px) rotate(1deg); }
+}
+
+/* Scene HUD overlays */
+.shud { position:absolute; pointer-events:none; font-family:'Lilita One',cursive; }
+#sceneGold {
+  top:10px; left:10px;
+  background:rgba(0,0,0,0.62); border:2px solid rgba(255,215,0,0.6);
+  border-radius:50px; padding:5px 15px;
+  font-size:1.05rem; color:var(--gold);
+  text-shadow:0 0 10px rgba(255,215,0,0.7);
+  display:flex; align-items:center; gap:5px;
+}
+#sceneGps {
+  top:10px; right:10px;
+  background:rgba(0,0,0,0.55); border:1.5px solid rgba(255,215,0,0.35);
+  border-radius:50px; padding:4px 12px;
+  font-size:0.82rem; color:#90ff90;
+  font-family:'Nunito',sans-serif; font-weight:800;
+}
+#sceneHint {
+  bottom:calc(48% + 130px); left:50%; transform:translateX(-50%);
+  background:rgba(0,0,0,0.48); border:1px solid rgba(255,255,255,0.15);
+  border-radius:50px; padding:3px 13px;
+  font-size:0.7rem; color:rgba(255,255,255,0.75);
+  font-family:'Nunito',sans-serif; white-space:nowrap;
+}
+
+/* Walkers */
+.walker {
+  position:absolute; animation:walkAnim linear infinite;
+  pointer-events:none; filter:drop-shadow(0 3px 6px rgba(0,0,0,0.5));
+}
+@keyframes walkAnim {
+  0%{ left:-80px; transform:scaleX(1); }
+  49.9%{ left:calc(100% + 80px); transform:scaleX(1); }
+  50%{ left:calc(100% + 80px); transform:scaleX(-1); }
+  99.9%{ left:-80px; transform:scaleX(-1); }
+  100%{ left:-80px; transform:scaleX(1); }
+}
+
+/* Particles */
+.particle {
+  position:fixed; pointer-events:none; font-weight:900; font-size:1.05rem;
+  animation:partUp 0.9s ease-out forwards; z-index:999;
+  text-shadow:0 2px 6px rgba(0,0,0,0.6); font-family:'Lilita One',cursive;
+}
+@keyframes partUp { 0%{opacity:1;transform:translateY(0) scale(1);} 100%{opacity:0;transform:translateY(-90px) scale(1.55);} }
+
+/* ──────── BOTTOM BAR ──────── */
+#bottomBar {
+  grid-column:2; grid-row:3;
+  display:flex; gap:6px; align-items:stretch;
+  padding:7px 10px;
+  background:rgba(0,0,0,0.75); border-top:2px solid var(--border);
+  backdrop-filter:blur(14px); overflow-x:auto;
+}
+#bottomBar::-webkit-scrollbar { height:3px; }
+#bottomBar::-webkit-scrollbar-thumb { background:var(--gold); border-radius:2px; }
+.btab {
+  flex-shrink:0; padding:5px 14px;
+  background:rgba(255,255,255,0.06); border:1.5px solid rgba(255,215,0,0.22);
+  border-radius:11px; color:rgba(255,255,255,0.55);
+  font-family:'Nunito',sans-serif; font-weight:800; font-size:0.76rem; cursor:pointer;
+  transition:all 0.2s; white-space:nowrap;
+}
+.btab.on { background:rgba(255,215,0,0.2); border-color:var(--gold); color:var(--gold); box-shadow:0 0 10px rgba(255,215,0,0.22); }
+.btab:hover:not(.on) { color:var(--gold2); }
+.bcon { display:none; flex:1; align-items:center; gap:7px; overflow-x:auto; }
+.bcon.on { display:flex; }
+.bcon::-webkit-scrollbar { display:none; }
+
+/* Farm cells (bottom) */
+.fcell {
+  flex-shrink:0; width:78px; height:88px;
+  background:rgba(90,55,25,0.58); border:2px solid rgba(255,200,100,0.3);
+  border-radius:13px; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; cursor:pointer;
+  transition:all 0.18s; font-size:1.75rem; gap:3px;
+}
+.fcell:hover { transform:scale(1.07); border-color:var(--green); }
+.fcell.empty { opacity:0.48; }
+.fcell.growing { border-color:#4CAF50; }
+.fcell.rdy { border-color:var(--gold); animation:plotGlow 0.65s infinite alternate; }
+.ftimer { font-size:0.57rem; font-weight:800; color:var(--gold); }
+.farm-side { display:flex; flex-direction:column; gap:5px; flex-shrink:0; justify-content:center; }
+
+/* Upgrade list (left) */
+.ulist { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:4px; }
+.ulist::-webkit-scrollbar { width:3px; }
+.ulist::-webkit-scrollbar-thumb { background:var(--gold); border-radius:2px; }
+.urow {
+  background:rgba(255,255,255,0.055); border:1px solid rgba(255,215,0,0.16);
+  border-radius:9px; padding:6px 8px;
+  display:flex; align-items:center; gap:7px; cursor:pointer; transition:all 0.18s; flex-shrink:0;
+}
+.urow:hover { background:rgba(255,215,0,0.11); border-color:var(--gold); }
+.urow.dis { opacity:0.35; cursor:not-allowed; }
+.urow.dis:hover { background:rgba(255,255,255,0.055); }
+.ui { font-size:1.35rem; flex-shrink:0; }
+.un { font-size:0.72rem; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.ud { font-size:0.6rem; opacity:0.62; }
+.uc { font-size:0.68rem; font-weight:800; color:var(--gold); white-space:nowrap; flex-shrink:0; }
+
+/* Char grid (right) */
+.cgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; flex:1; overflow-y:auto; align-content:start; }
+.cgrid::-webkit-scrollbar { width:3px; }
+.cgrid::-webkit-scrollbar-thumb { background:var(--gold); border-radius:2px; }
+.ccell {
+  background:rgba(255,255,255,0.055); border:1.5px solid rgba(255,215,0,0.16);
+  border-radius:9px; padding:5px 3px; text-align:center;
+  cursor:pointer; transition:all 0.18s; position:relative; font-size:1.45rem;
+}
+.ccell:hover { background:rgba(255,215,0,0.14); border-color:var(--gold); transform:scale(1.06); }
+.ccell.aw { border-color:var(--green); box-shadow:0 0 8px rgba(76,175,80,0.5); }
+.ccc { position:absolute; top:2px; right:3px; font-size:0.52rem; font-weight:800; color:var(--gold); background:rgba(0,0,0,0.7); border-radius:4px; padding:1px 3px; }
+.cname { font-size:0.5rem; font-weight:700; opacity:0.72; margin-top:1px; line-height:1.2; }
+.cgps { font-size:0.48rem; color:#7fff7f; font-weight:700; }
+
+/* Gacha */
+.gbtn {
+  border:2px solid rgba(255,255,255,0.22); border-radius:11px;
+  color:white; font-family:'Lilita One',cursive; font-size:0.82rem;
+  padding:9px 8px; cursor:pointer; transition:all 0.18s;
+  text-align:center; line-height:1.35;
+}
+.gbtn:hover { transform:scale(1.03); }
+.gbtn:active { transform:scale(0.97); }
+.gsub { font-family:'Nunito',sans-serif; font-size:0.62rem; opacity:0.8; }
+
+/* Rebirth */
+.rbbtn {
+  background:linear-gradient(135deg,#b71c1c,#7f0000);
+  border:2px solid rgba(255,100,100,0.28); border-radius:11px;
+  color:white; font-family:'Lilita One',cursive; font-size:0.88rem;
+  padding:9px; cursor:pointer; transition:all 0.18s; text-align:center;
+}
+.rbbtn:hover { transform:scale(1.02); box-shadow:0 4px 16px rgba(229,57,53,0.5); }
+.rbbtn.dis { opacity:0.32; cursor:not-allowed; }
+.rbbtn.dis:hover { transform:none; box-shadow:none; }
+.rbpw { background:rgba(0,0,0,0.38); border-radius:50px; height:6px; overflow:hidden; margin:4px 0; }
+.rbpb { height:100%; border-radius:50px; background:linear-gradient(90deg,#e53935,#ff5722); transition:width 0.3s; }
+
+/* Stats */
+.sgrid { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+.sbox { background:rgba(0,0,0,0.28); border:1px solid rgba(255,215,0,0.1); border-radius:7px; padding:4px 6px; text-align:center; }
+.sv { font-size:0.82rem; font-weight:900; color:var(--gold); }
+.sl { font-size:0.52rem; opacity:0.58; }
+
+/* Modal */
+.moverlay { position:fixed; inset:0; background:rgba(0,0,0,0.82); z-index:2000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(7px); }
+.mbox {
+  background:linear-gradient(135deg,#0c0720,#1a0a2e,#0d1b3e);
+  border:3px solid var(--gold); border-radius:22px;
+  padding:30px 26px; text-align:center; max-width:320px; width:90%;
+  animation:popIn 0.32s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow:0 0 60px rgba(255,215,0,0.28);
+}
+@keyframes popIn { 0%{transform:scale(0.18);opacity:0;} 100%{transform:scale(1);opacity:1;} }
+.mchar { font-size:5rem; animation:mbounce 0.48s infinite alternate; margin:10px 0; }
+@keyframes mbounce { 0%{transform:translateY(0) rotate(-5deg);} 100%{transform:translateY(-12px) rotate(5deg);} }
+.mtitle { font-family:'Lilita One',cursive; font-size:1.35rem; color:var(--gold); }
+.mstars { font-size:1.25rem; margin:5px 0; }
+.mname { font-size:1.05rem; font-weight:800; }
+.mdesc { font-size:0.75rem; opacity:0.68; margin:5px 0 13px; }
+.mclose { background:linear-gradient(135deg,var(--gold),var(--gold2)); border:none; border-radius:50px; color:#1a0a2e; font-family:'Lilita One',cursive; font-size:0.95rem; padding:9px 28px; cursor:pointer; transition:all 0.18s; }
+.mclose:hover { transform:scale(1.06); }
+
+/* Notif */
+.notif {
+  position:fixed; top:72px; left:50%; transform:translateX(-50%);
+  background:linear-gradient(135deg,rgba(255,215,0,0.93),rgba(255,165,0,0.93));
+  color:#1a0a2e; font-weight:800; padding:7px 22px;
+  border-radius:50px; z-index:3000; font-size:0.84rem;
+  box-shadow:0 4px 18px rgba(255,215,0,0.45);
+  animation:notifAnim 2.8s forwards; pointer-events:none; white-space:nowrap;
+}
+@keyframes notifAnim {
+  0%{opacity:0;top:64px;} 10%{opacity:1;top:72px;} 80%{opacity:1;top:72px;} 100%{opacity:0;top:64px;}
+}
+</style>
+</head>
+<body>
+<div id="starfield"></div>
+<div id="app">
+
+  <!-- TOP BAR -->
+  <div id="topbar">
+    <h1>🏰 Knight Kingdom ⚔️</h1>
+    <div class="top-stats">
+      <div class="tp"><span>💰</span><span class="lbl">Gold</span><span class="val" id="dGold">0</span></div>
+      <div class="tp"><span>⚔️</span><span class="lbl">/คลิก</span><span class="val" id="dCp">1</span></div>
+      <div class="tp"><span>⚡</span><span class="lbl">/วิ</span><span class="val" id="dGps">0</span></div>
+      <div class="tp"><span>✨</span><span class="lbl">Prestige</span><span class="val" id="dPres">0</span></div>
+      <div class="tp"><span>🌾</span><span class="lbl">Crops</span><span class="val" id="dCrop">0</span></div>
+      <div class="tp"><span>🚶</span><span class="lbl">เดิน</span><span class="val" id="dWalk">0</span></div>
+      <div class="tp"><span>🔄</span><span class="lbl">Rebirth</span><span class="val" id="dRb">0</span></div>
+    </div>
+    <div id="vizWrap"></div>
+    <button id="musicBtn" onclick="toggleMusic()">🎵 เปิดเพลง</button>
+  </div>
+
+  <!-- LEFT PANEL -->
+  <div id="leftPanel">
+    <div class="psec">
+      <div class="stitle">⚔️ อัพเกรด</div>
+    </div>
+    <div class="psec grow">
+      <div class="ulist" id="ulist"></div>
+    </div>
+    <div class="sep"></div>
+    <div class="psec">
+      <div class="stitle">📊 สถิติ</div>
+      <div class="sgrid">
+        <div class="sbox"><div class="sv" id="sTot">0</div><div class="sl">Gold ทั้งหมด</div></div>
+        <div class="sbox"><div class="sv" id="sCl">0</div><div class="sl">คลิก</div></div>
+        <div class="sbox"><div class="sv" id="sCh">0</div><div class="sl">ตัวละคร</div></div>
+        <div class="sbox"><div class="sv" id="sHv">0</div><div class="sl">เก็บเกี่ยว</div></div>
+        <div class="sbox"><div class="sv" id="sRb">0</div><div class="sl">Rebirth</div></div>
+        <div class="sbox"><div class="sv" id="sBn">x1.0</div><div class="sl">Bonus Mult</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CENTER SCENE -->
+  <div id="centerArea">
+    <div id="worldScene" onclick="handleClick(event)">
+      <div class="cloud" style="animation-duration:27s;top:22px;">☁️</div>
+      <div class="cloud" style="animation-duration:40s;animation-delay:-13s;top:46px;font-size:1.75rem;opacity:0.7;">☁️</div>
+      <div class="cloud" style="animation-duration:32s;animation-delay:-6s;top:12px;font-size:2rem;">⛅</div>
+      <!-- Mountains -->
+      <div class="mt" style="left:4%;border-width:0 75px 145px 75px;border-color:transparent transparent #1e3a5c transparent;bottom:48%;"></div>
+      <div class="mt" style="left:14%;border-width:0 52px 105px 52px;border-color:transparent transparent #2a4e74 transparent;bottom:48%;"></div>
+      <div class="mt" style="left:22%;border-width:0 38px 78px 38px;border-color:transparent transparent #192e47 transparent;bottom:48%;"></div>
+      <div id="ground"></div>
+      <div class="path-div"></div>
+      <!-- Trees -->
+      <div style="position:absolute;bottom:48%;left:2.5%;font-size:3.2rem;filter:drop-shadow(0 5px 8px rgba(0,0,0,0.45));pointer-events:none;">🌲</div>
+      <div style="position:absolute;bottom:48%;left:8%;font-size:2.3rem;filter:drop-shadow(0 5px 8px rgba(0,0,0,0.45));pointer-events:none;">🌳</div>
+      <div style="position:absolute;bottom:48%;right:20%;font-size:2.6rem;filter:drop-shadow(0 5px 8px rgba(0,0,0,0.45));pointer-events:none;">🌲</div>
+      <div id="scenecastle">🏰</div>
+      <div id="sceneFarm"></div>
+      <div id="hero">🧙</div>
+      <div id="walkers"></div>
+      <!-- Scene HUD -->
+      <div class="shud" id="sceneGold">💰 <span id="sgv">0</span></div>
+      <div class="shud" id="sceneGps">⚡ <span id="sgps">0</span>/วิ</div>
+      <div class="shud" id="sceneHint">⬆️ คลิกที่อัศวินเพื่อรับ Gold! (กด Space)</div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div id="rightPanel">
+    <div class="psec">
+      <div class="stitle">🎲 ดึงตัวละคร</div>
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <button class="gbtn" style="background:linear-gradient(135deg,#7B1FA2,#4A148C);" onclick="doGacha()">✨ ดึง ×1<br><span class="gsub">💰 100 Gold</span></button>
+        <button class="gbtn" style="background:linear-gradient(135deg,#1565C0,#0D47A1);" onclick="doGacha10()">🌟 ดึง ×10<br><span class="gsub">💰 900 Gold (ลด 10%)</span></button>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <div class="psec grow">
+      <div class="stitle">🚶 ตัวละคร <span style="font-family:Nunito;font-size:0.62rem;font-weight:600;opacity:0.55;">(คลิก=เดิน/หยุด)</span></div>
+      <div class="cgrid" id="cgrid"></div>
+    </div>
+    <div class="sep"></div>
+    <div class="psec">
+      <div class="stitle">✨ Rebirth</div>
+      <div style="font-size:0.64rem;opacity:0.65;line-height:1.55;margin-bottom:5px;">รีเบิร์ดที่ 1M Gold → Prestige +1 → Gold Bonus +10% ถาวร</div>
+      <div style="display:flex;justify-content:space-between;font-size:0.62rem;margin-bottom:2px;"><span>Progress</span><span id="rbpct">0%</span></div>
+      <div class="rbpw"><div class="rbpb" id="rbbar" style="width:0%"></div></div>
+      <div style="font-size:0.67rem;color:#ff9090;font-weight:700;margin:4px 0;" id="rbbonus">ไม่มี Prestige Bonus</div>
+      <button class="rbbtn dis" id="rbBtn" onclick="doRebirth()">🔥 REBIRTH!</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM BAR -->
+  <div id="bottomBar">
+    <button class="btab on" onclick="switchBTab('farm',this)">🌾 ฟาร์ม</button>
+    <div class="bcon on" id="bcon-farm">
+      <div id="farmCells" style="display:flex;gap:6px;align-items:center;"></div>
+      <div class="farm-side">
+        <button onclick="buyFertilizer()" style="background:linear-gradient(135deg,#2e7d32,#1b5e20);border:1.5px solid rgba(76,175,80,0.38);border-radius:9px;color:white;font-weight:800;font-size:0.72rem;padding:7px 10px;cursor:pointer;white-space:nowrap;">🧪 ปุ๋ย<br><span style="font-size:0.6rem;opacity:0.75;">50💰</span></button>
+        <div style="font-size:0.62rem;opacity:0.55;max-width:90px;line-height:1.4;">คลิกแปลงว่าง → รอโต → คลิกเก็บ!</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modal -->
+<div class="moverlay" id="modal" style="display:none;" onclick="closeModal()">
+  <div class="mbox" onclick="event.stopPropagation()">
+    <div class="mtitle" id="mt">✨ ได้รับตัวละคร!</div>
+    <div class="mchar" id="mc">🧙</div>
+    <div class="mstars" id="ms">⭐⭐⭐</div>
+    <div class="mname" id="mn">Knight</div>
+    <div class="mdesc" id="md"></div>
+    <button class="mclose" onclick="closeModal()">สุดยอด! 🎉</button>
+  </div>
+</div>
+
+<script>
+// ── STARS ──
+(function(){
+  const sf=document.getElementById('starfield');
+  for(let i=0;i<130;i++){
+    const s=document.createElement('div'); s.className='star';
+    const sz=Math.random()*2.5+0.4;
+    s.style.cssText=`width:${sz}px;height:${sz}px;top:${Math.random()*100}%;left:${Math.random()*100}%;--d:${(Math.random()*4+1.5).toFixed(1)}s;animation-delay:${(Math.random()*5).toFixed(1)}s;opacity:${(Math.random()*0.6+0.15).toFixed(2)}`;
+    sf.appendChild(s);
+  }
+})();
+
+// ── AUDIO ──
+let ctx=null, musicOn=false, musicNodes=[], vizBars=[];
+
+function ensureCtx(){
+  if(!ctx){ ctx=new(window.AudioContext||window.webkitAudioContext)(); }
+  if(ctx.state==='suspended') ctx.resume();
+}
+
+function buildViz(){
+  const w=document.getElementById('vizWrap'); w.innerHTML=''; vizBars=[];
+  for(let i=0;i<12;i++){
+    const b=document.createElement('div'); b.className='vbar';
+    const h=Math.random()*12+3, dur=(Math.random()*0.35+0.2).toFixed(2);
+    b.style.cssText=`--h:${h}px;--dur:${dur}s;animation-delay:${(Math.random()*0.4).toFixed(2)}s;`;
+    w.appendChild(b); vizBars.push(b);
+  }
+}
+function animViz(on){ vizBars.forEach(b=>{ b.style.animationPlayState=on?'running':'paused'; if(!on) b.style.height='2px'; }); }
+
+function makeMusicLoop(){
+  const now=ctx.currentTime;
+  const master=ctx.createGain(); master.gain.value=0.2; master.connect(ctx.destination);
+
+  // Reverb
+  const rv=ctx.createConvolver();
+  const rl=ctx.sampleRate*1.8, rb=ctx.createBuffer(2,rl,ctx.sampleRate);
+  for(let c=0;c<2;c++){const d=rb.getChannelData(c);for(let i=0;i<rl;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/rl,2.2);}
+  rv.buffer=rb;
+  const rvg=ctx.createGain(); rvg.gain.value=0.28; rvg.connect(rv); rv.connect(master);
+
+  const L=14; // loop length seconds
+
+  // Medieval pentatonic melody (A natural minor scale)
+  const mel=[
+    [440,0,.38,.5],[523,.45,.38,.42],[587,.9,.38,.5],[659,1.35,.6,.5],[587,2.05,.38,.42],
+    [523,2.5,.38,.42],[440,2.95,.75,.5],[392,3.8,.38,.42],[440,4.25,.38,.5],[523,4.7,.38,.42],
+    [587,5.15,.38,.5],[523,5.6,.38,.42],[440,6.05,.28,.5],[392,6.38,.28,.42],[349,6.7,.75,.5],
+    [440,7.55,.38,.5],[523,8.,.38,.42],[587,8.45,.38,.5],[698,8.9,.6,.42],[659,9.6,.38,.42],
+    [587,10.05,.38,.5],[523,10.5,.38,.42],[440,10.95,.38,.5],[392,11.4,.28,.42],[349,11.72,.28,.5],[330,12.0,1.2,.5],
+  ];
+  // Counter-melody (high register)
+  const hi=[
+    [880,0.2,.25,.18],[1046,1.2,.25,.18],[1174,2.4,.25,.18],[1318,3.6,.25,.18],
+    [1174,4.8,.25,.18],[1046,6.0,.25,.18],[880,7.2,.25,.18],[784,8.4,.25,.18],
+    [880,9.6,.25,.18],[1046,10.8,.25,.18],[1174,12.0,.25,.18],
+  ];
+  // Bass
+  const bas=[
+    [110,0,1.7,.32],[110,2,1.7,.32],[98,4,1.7,.32],[110,6,1.7,.32],
+    [110,8,1.7,.32],[88,10,1.7,.32],[110,12,1.7,.32],
+  ];
+
+  function note(freq,t,dur,vol,type='triangle'){
+    const o=ctx.createOscillator(), g=ctx.createGain();
+    o.type=type; o.frequency.value=freq;
+    o.connect(g); g.connect(master); g.connect(rvg);
+    const st=now+t;
+    g.gain.setValueAtTime(0,st);
+    g.gain.linearRampToValueAtTime(vol,st+0.025);
+    g.gain.exponentialRampToValueAtTime(0.001,st+dur);
+    o.start(st); o.stop(st+dur+0.06);
+    musicNodes.push(o,g);
+  }
+
+  mel.forEach(([f,t,d,v])=>note(f,t,d,v,'triangle'));
+  hi.forEach(([f,t,d,v])=>note(f,t,d,v,'sine'));
+  bas.forEach(([f,t,d,v])=>note(f,t,d,v,'sine'));
+
+  // Drum: kick + hihat per 0.5s grid
+  for(let i=0;i<L*2;i++){
+    const t=i*0.5;
+    // Hihat
+    const ho=ctx.createOscillator(), hg=ctx.createGain();
+    ho.type='square'; ho.frequency.value=5500+Math.random()*2000;
+    ho.connect(hg); hg.connect(master);
+    const ht=now+t;
+    hg.gain.setValueAtTime(i%2===0?0.07:0.04,ht);
+    hg.gain.exponentialRampToValueAtTime(0.001,ht+0.04);
+    ho.start(ht); ho.stop(ht+0.05); musicNodes.push(ho,hg);
+    // Kick on downbeats
+    if(i%4===0){
+      const ko=ctx.createOscillator(), kg=ctx.createGain();
+      ko.type='sine'; ko.frequency.setValueAtTime(160,now+t); ko.frequency.exponentialRampToValueAtTime(38,now+t+0.18);
+      ko.connect(kg); kg.connect(master);
+      kg.gain.setValueAtTime(0.5,now+t); kg.gain.exponentialRampToValueAtTime(0.001,now+t+0.22);
+      ko.start(now+t); ko.stop(now+t+0.25); musicNodes.push(ko,kg);
+    }
+    // Snare on 2 and 4
+    if(i%4===2){
+      const sn=ctx.createOscillator(), sg=ctx.createGain();
+      sn.type='square'; sn.frequency.value=200;
+      sn.connect(sg); sg.connect(master);
+      sg.gain.setValueAtTime(0.12,now+t); sg.gain.exponentialRampToValueAtTime(0.001,now+t+0.08);
+      sn.start(now+t); sn.stop(now+t+0.1); musicNodes.push(sn,sg);
+    }
+  }
+
+  return L;
+}
+
+let loopTimer=null;
+function startMusic(){
+  ensureCtx();
+  const L=makeMusicLoop();
+  loopTimer=setInterval(()=>{ if(musicOn) makeMusicLoop(); else clearInterval(loopTimer); },(L-1)*1000);
+}
+function stopMusic(){
+  clearInterval(loopTimer);
+  musicNodes.forEach(n=>{ try{ n.stop?n.stop():null; }catch(e){} }); musicNodes=[];
+}
+
+function toggleMusic(){
+  ensureCtx();
+  musicOn=!musicOn;
+  const btn=document.getElementById('musicBtn');
+  if(musicOn){ buildViz(); startMusic(); btn.textContent='🔇 ปิดเพลง'; btn.classList.add('on'); animViz(true); }
+  else { stopMusic(); btn.textContent='🎵 เปิดเพลง'; btn.classList.remove('on'); animViz(false); }
+}
+
+function sfx(t){
+  if(!ctx) return;
+  const o=ctx.createOscillator(), g=ctx.createGain();
+  o.connect(g); g.connect(ctx.destination);
+  const n=ctx.currentTime;
+  if(t==='click'){ o.type='triangle'; o.frequency.setValueAtTime(900,n); o.frequency.exponentialRampToValueAtTime(450,n+0.09); g.gain.setValueAtTime(0.22,n); g.gain.exponentialRampToValueAtTime(0.001,n+0.11); o.start(n); o.stop(n+0.13); }
+  else if(t==='crit'){ o.type='sawtooth'; o.frequency.setValueAtTime(1300,n); o.frequency.exponentialRampToValueAtTime(650,n+0.16); g.gain.setValueAtTime(0.28,n); g.gain.exponentialRampToValueAtTime(0.001,n+0.2); o.start(n); o.stop(n+0.22); }
+  else if(t==='buy'){ o.type='triangle'; [0,0.07,0.14].forEach((dt,i)=>o.frequency.setValueAtTime([523,659,784][i],n+dt)); g.gain.setValueAtTime(0.18,n); g.gain.exponentialRampToValueAtTime(0.001,n+0.28); o.start(n); o.stop(n+0.3); }
+  else if(t==='harvest'){ o.type='sine'; [0,0.07,0.14].forEach((dt,i)=>o.frequency.setValueAtTime([440,880,1320][i],n+dt)); g.gain.setValueAtTime(0.22,n); g.gain.exponentialRampToValueAtTime(0.001,n+0.26); o.start(n); o.stop(n+0.28); }
+  else if(t==='gacha'){ o.type='sine'; [0,.06,.12,.18,.24,.3].forEach((dt,i)=>o.frequency.setValueAtTime(440+i*110,n+dt)); g.gain.setValueAtTime(0.22,n); g.gain.exponentialRampToValueAtTime(0.001,n+0.44); o.start(n); o.stop(n+0.46); }
+  else if(t==='rebirth'){ o.type='sawtooth'; o.frequency.setValueAtTime(180,n); o.frequency.exponentialRampToValueAtTime(1400,n+0.55); g.gain.setValueAtTime(0.32,n); g.gain.exponentialRampToValueAtTime(0.001,n+0.6); o.start(n); o.stop(n+0.65); }
+}
+
+// ── GAME DATA ──
+const CHARS=[
+  {id:'knight',name:'อัศวินทอง',emoji:'⚔️',r:1,gps:1,desc:'อัศวินผู้กล้าหาญ'},
+  {id:'wizard',name:'พ่อมดน้ำเงิน',emoji:'🧙',r:1,gps:1.5,desc:'พ่อมดผู้มีพลัง'},
+  {id:'archer',name:'นักธนู',emoji:'🏹',r:1,gps:1.2,desc:'นักยิงธนูแม่นยำ'},
+  {id:'princess',name:'เจ้าหญิง',emoji:'👸',r:2,gps:2.5,desc:'เจ้าหญิงผู้สวยงาม'},
+  {id:'dragon',name:'มังกรน้อย',emoji:'🐲',r:2,gps:3,desc:'มังกรน่ารัก'},
+  {id:'unicorn',name:'ยูนิคอร์น',emoji:'🦄',r:2,gps:3.5,desc:'ยูนิคอร์นเวทมนตร์'},
+  {id:'phoenix',name:'นกเฟนิกซ์',emoji:'🔥',r:3,gps:6,desc:'นกแห่งไฟศักดิ์สิทธิ์'},
+  {id:'angel',name:'นางฟ้า',emoji:'👼',r:3,gps:8,desc:'นางฟ้าสวรรค์'},
+  {id:'king',name:'กษัตริย์',emoji:'👑',r:3,gps:10,desc:'ราชันย์แห่งอาณาจักร'},
+  {id:'goddess',name:'เทพธิดา',emoji:'⭐',r:4,gps:20,desc:'เทพธิดาผู้ยิ่งใหญ่'},
+];
+const RR=[0,.45,.30,.20,.05];
+const RS=['','⭐','⭐⭐','⭐⭐⭐','🌟🌟🌟'];
+const RC=['','#ccc','#4A90D9','#9C27B0','#FFD700'];
+
+const CROPS=[
+  {id:'wheat',emoji:'🌾',name:'ข้าวสาลี',gt:10,rw:15},
+  {id:'carrot',emoji:'🥕',name:'แครอต',gt:20,rw:35},
+  {id:'potato',emoji:'🥔',name:'มันฝรั่ง',gt:30,rw:60},
+  {id:'corn',emoji:'🌽',name:'ข้าวโพด',gt:45,rw:100},
+  {id:'pumpkin',emoji:'🎃',name:'ฟักทอง',gt:60,rw:150},
+  {id:'magic',emoji:'🌸',name:'ดอกเวทมนตร์',gt:90,rw:400},
+  {id:'golden',emoji:'🍄',name:'เห็ดทอง',gt:120,rw:800},
+];
+
+const UPGRADES=[
+  {id:'s1',name:'ดาบเงิน',e:'🗡️',d:'+5/คลิก',bc:50,fx:s=>s.clickPower+=5},
+  {id:'s2',name:'ดาบทอง',e:'⚔️',d:'+20/คลิก',bc:300,fx:s=>s.clickPower+=20},
+  {id:'s3',name:'ดาบมังกร',e:'🔱',d:'+80/คลิก',bc:2000,fx:s=>s.clickPower+=80},
+  {id:'s4',name:'ดาบเทพ',e:'✨',d:'+500/คลิก',bc:15000,fx:s=>s.clickPower+=500},
+  {id:'s5',name:'ดาบจักรวาล',e:'🌌',d:'+3000/คลิก',bc:150000,fx:s=>s.clickPower+=3000},
+  {id:'a1',name:'เกราะเหล็ก',e:'🛡️',d:'+2/วิ',bc:100,fx:s=>s.gps+=2},
+  {id:'a2',name:'เกราะทอง',e:'🏅',d:'+10/วิ',bc:500,fx:s=>s.gps+=10},
+  {id:'a3',name:'เกราะมังกร',e:'🐉',d:'+50/วิ',bc:3000,fx:s=>s.gps+=50},
+  {id:'a4',name:'เกราะเทพ',e:'🌟',d:'+300/วิ',bc:20000,fx:s=>s.gps+=300},
+  {id:'a5',name:'เกราะจักรวาล',e:'⚡',d:'+2000/วิ',bc:200000,fx:s=>s.gps+=2000},
+  {id:'h1',name:'ม้าศึก',e:'🐴',d:'+30/คลิก',bc:600,fx:s=>s.clickPower+=30},
+  {id:'m1',name:'คทาเวทย์',e:'🪄',d:'+25/วิ',bc:1500,fx:s=>s.gps+=25},
+  {id:'c1',name:'ปราการ',e:'🏰',d:'+200/คลิก',bc:8000,fx:s=>s.clickPower+=200},
+];
+
+// ── GAME STATE ──
+const S={
+  gold:0,tot:0,clicks:0,clickPower:1,gps:0,
+  prestige:0,pBonus:1,crops:0,harvests:0,rebirths:0,
+  chars:{},walking:new Set(),
+  plots:Array(10).fill(null),
+};
+const UC={};
+
+// ── INIT ──
+function init(){
+  renderUpgrades(); renderCharGrid(); renderFarmCells(); renderSceneFarm(); updateDisplay();
+  setInterval(()=>{ const w=wGps(),tot=(S.gps+w)*S.pBonus; if(tot>0){S.gold+=tot/20;S.tot+=tot/20;} updateDisplay(); },50);
+  setInterval(farmTick,1000);
+}
+
+// ── FORMAT ──
+function fmt(n){
+  n=Math.floor(n);
+  if(n>=1e12)return(n/1e12).toFixed(2)+'T';
+  if(n>=1e9)return(n/1e9).toFixed(2)+'B';
+  if(n>=1e6)return(n/1e6).toFixed(2)+'M';
+  if(n>=1e3)return(n/1e3).toFixed(1)+'K';
+  return n.toString();
+}
+
+// ── CLICK ──
+function handleClick(e){
+  ensureCtx();
+  const amt=Math.floor(S.clickPower*S.pBonus);
+  S.gold+=amt; S.tot+=amt; S.clicks++;
+  spawnPart(e,'+'+fmt(amt)+' 💰','#FFD700');
+  sfx('click');
+  if(Math.random()<0.05){
+    const c=Math.floor(amt*8); S.gold+=c; S.tot+=c;
+    spawnPart(e,'⚡ CRIT! +'+fmt(c),'#ff6b35'); sfx('crit');
+  }
+  updateDisplay();
+}
+
+function spawnPart(e,txt,col){
+  const p=document.createElement('div'); p.className='particle'; p.textContent=txt; p.style.color=col;
+  p.style.left=(e.clientX+(Math.random()-.5)*60-30)+'px';
+  p.style.top=(e.clientY-20)+'px';
+  document.body.appendChild(p); setTimeout(()=>p.remove(),950);
+}
+
+// ── DISPLAY ──
+function updateDisplay(){
+  const w=wGps(), tot=(S.gps+w)*S.pBonus, cp=Math.floor(S.clickPower*S.pBonus);
+  set('dGold',fmt(S.gold)); set('dCp',fmt(cp)); set('dGps',fmt(tot));
+  set('dPres',S.prestige); set('dCrop',S.crops); set('dWalk',S.walking.size); set('dRb',S.rebirths);
+  set('sgv',fmt(S.gold)); set('sgps',fmt(tot));
+  set('sTot',fmt(S.tot)); set('sCl',fmt(S.clicks)); set('sCh',Object.keys(S.chars).length);
+  set('sHv',S.harvests); set('sRb',S.rebirths); set('sBn','x'+S.pBonus.toFixed(1));
+  const p=Math.min(S.gold/1000000,1);
+  set('rbpct',(p*100).toFixed(1)+'%');
+  document.getElementById('rbbar').style.width=(p*100)+'%';
+  const rb=document.getElementById('rbBtn');
+  rb.classList.toggle('dis',S.gold<1000000);
+  if(S.prestige>0) set('rbbonus','✨ Bonus: +'+S.prestige*10+'% Gold!');
+  document.querySelectorAll('.urow').forEach(r=>r.classList.toggle('dis',S.gold<+r.dataset.c));
+  document.querySelectorAll('.ccell').forEach(c=>c.classList.toggle('aw',S.walking.has(c.dataset.id)));
+}
+function set(id,v){ const el=document.getElementById(id); if(el) el.textContent=v; }
+function wGps(){ let g=0; S.walking.forEach(id=>{ const c=CHARS.find(x=>x.id===id); if(c) g+=c.gps; }); return g; }
+
+// ── UPGRADES ──
+function renderUpgrades(){
+  const ul=document.getElementById('ulist'); ul.innerHTML='';
+  UPGRADES.forEach(u=>{
+    const cnt=UC[u.id]||0, cost=Math.floor(u.bc*Math.pow(1.6,cnt));
+    const r=document.createElement('div');
+    r.className='urow'+(S.gold<cost?' dis':''); r.dataset.c=cost;
+    r.innerHTML=`<div class="ui">${u.e}</div><div style="flex:1;min-width:0"><div class="un">${u.name}${cnt?` <span style="color:var(--gold);font-size:.56rem;">[${cnt}]</span>`:''}</div><div class="ud">${u.d}</div></div><div class="uc">💰${fmt(cost)}</div>`;
+    r.onclick=()=>buyUpg(u,cost);
+    ul.appendChild(r);
+  });
+}
+
+function buyUpg(u,cost){
+  ensureCtx(); if(S.gold<cost) return;
+  S.gold-=cost; UC[u.id]=(UC[u.id]||0)+1; u.fx(S);
+  sfx('buy'); notif('✅ ซื้อ '+u.name+'!'); renderUpgrades(); updateDisplay();
+}
+
+// ── GACHA ──
+function doGacha(){
+  ensureCtx(); if(S.gold<100){notif('❌ ต้องการ 100 💰');return;}
+  S.gold-=100; const c=roll(); addChar(c); sfx('gacha'); showModal([c]); renderCharGrid(); updateDisplay();
+}
+function doGacha10(){
+  ensureCtx(); if(S.gold<900){notif('❌ ต้องการ 900 💰');return;}
+  S.gold-=900; const cs=Array.from({length:10},roll); cs.forEach(addChar); sfx('gacha'); showModal(cs); renderCharGrid(); updateDisplay();
+}
+function roll(){
+  let acc=0; const r=Math.random();
+  for(let i=4;i>=1;i--){ acc+=RR[i]; if(r<acc){ const pool=CHARS.filter(c=>c.r===i); return pool[Math.floor(Math.random()*pool.length)]; } }
+  return CHARS[0];
+}
+function addChar(c){ S.chars[c.id]=(S.chars[c.id]||0)+1; }
+function showModal(cs){
+  const b=cs.reduce((a,c)=>c.r>a.r?c:a,cs[0]);
+  set('mt',cs.length>1?`✨ ดึง ×${cs.length}!`:'✨ ได้รับตัวละคร!');
+  set('mc',b.emoji); set('ms',RS[b.r]); set('mn',b.name);
+  document.getElementById('ms').style.color=RC[b.r];
+  set('md',(cs.length>1?cs.map(c=>c.emoji).join(' ')+'\n':'')+b.desc+' | +'+b.gps+' GPS');
+  document.getElementById('modal').style.display='flex';
+}
+function closeModal(){ document.getElementById('modal').style.display='none'; }
+
+function renderCharGrid(){
+  const g=document.getElementById('cgrid'); g.innerHTML='';
+  if(!Object.keys(S.chars).length){ g.innerHTML='<div style="grid-column:1/-1;text-align:center;opacity:0.42;font-size:0.68rem;padding:14px;">ยังไม่มีตัวละคร<br>ลองดึง Gacha!</div>'; return; }
+  Object.entries(S.chars).forEach(([id,cnt])=>{
+    const c=CHARS.find(x=>x.id===id); if(!c) return;
+    const el=document.createElement('div');
+    el.className='ccell'+(S.walking.has(id)?' aw':''); el.dataset.id=id;
+    el.innerHTML=`${c.emoji}<div class="ccc">×${cnt}</div><div class="cname">${c.name}</div><div class="cgps">+${c.gps}/s</div>`;
+    el.onclick=()=>toggleWalk(id);
+    g.appendChild(el);
+  });
+}
+
+function toggleWalk(id){
+  ensureCtx();
+  const c=CHARS.find(x=>x.id===id);
+  if(S.walking.has(id)){ S.walking.delete(id); notif('🛑 '+c.name+' หยุดเดิน'); }
+  else { S.walking.add(id); sfx('buy'); notif('🚶 '+c.name+' กำลังเดิน!'); }
+  updateWalkers(); renderCharGrid(); updateDisplay();
+}
+
+function updateWalkers(){
+  const container=document.getElementById('walkers'); container.innerHTML='';
+  let i=0;
+  S.walking.forEach(id=>{
+    const c=CHARS.find(x=>x.id===id); if(!c) return;
+    const d=document.createElement('div'); d.className='walker'; d.textContent=c.emoji;
+    d.style.fontSize=(26+c.r*7)+'px';
+    d.style.animationDuration=(8+i*2.8)+'s';
+    d.style.animationDelay=(i*-1.9)+'s';
+    d.style.bottom=(48+(i%3)*9)+'%';
+    container.appendChild(d); i++;
+  });
+}
+
+// ── FARM ──
+function renderFarmCells(){
+  const fc=document.getElementById('farmCells'); fc.innerHTML='';
+  S.plots.forEach((pl,i)=>{
+    const c=document.createElement('div'); c.id='fc'+i;
+    if(!pl){ c.className='fcell empty'; c.innerHTML='🟫<div class="ftimer">ว่าง</div>'; c.onclick=()=>plant(i); }
+    else if(pl.ready){ c.className='fcell rdy'; c.innerHTML=pl.crop.emoji+'<div class="ftimer">เก็บ!</div>'; c.onclick=()=>harvest(i); }
+    else{ const rem=Math.max(0,pl.gt-(Date.now()-pl.planted)/1000); c.className='fcell growing'; c.innerHTML=pl.crop.emoji+`<div class="ftimer">${rem.toFixed(0)}s</div>`; c.onclick=()=>notif(`🌱 ${pl.crop.name} โตใน ${rem.toFixed(0)}s`); }
+    fc.appendChild(c);
+  });
+}
+
+function renderSceneFarm(){
+  const a=document.getElementById('sceneFarm'); a.innerHTML='';
+  S.plots.slice(0,6).forEach((pl,i)=>{
+    const d=document.createElement('div'); d.className='splot'+(pl?.ready?' rdy':'');
+    d.textContent=pl?pl.crop.emoji:'🟫';
+    d.onclick=e=>{ e.stopPropagation(); pl?.ready?harvest(i):!pl?plant(i):null; };
+    a.appendChild(d);
+  });
+}
+
+function plant(i){
+  ensureCtx(); const crop=CROPS[Math.floor(Math.random()*CROPS.length)];
+  const cost=Math.floor(crop.rw*0.3);
+  if(S.gold<cost){notif(`❌ ต้องการ ${cost} 💰 เพื่อปลูก ${crop.name}`);return;}
+  S.gold-=cost; S.plots[i]={crop,planted:Date.now(),gt:crop.gt,ready:false};
+  sfx('buy'); notif(`🌱 ปลูก ${crop.emoji} ${crop.name}! รอ ${crop.gt}s`);
+  renderFarmCells(); renderSceneFarm(); updateDisplay();
+}
+
+function harvest(i){
+  ensureCtx(); const pl=S.plots[i]; if(!pl||!pl.ready) return;
+  const rw=Math.floor(pl.crop.rw*S.pBonus);
+  S.gold+=rw; S.tot+=rw; S.crops++; S.harvests++; S.plots[i]=null;
+  sfx('harvest'); notif(`🌾 เก็บ ${pl.crop.emoji} ${pl.crop.name} ได้ +${rw} 💰!`);
+  renderFarmCells(); renderSceneFarm(); updateDisplay();
+}
+
+function buyFertilizer(){
+  ensureCtx(); if(S.gold<50){notif('❌ ต้องการ 50 💰');return;}
+  S.gold-=50;
+  const idx=S.plots.findIndex(p=>p&&!p.ready);
+  if(idx>=0){ S.plots[idx].gt=Math.max(5,S.plots[idx].gt*.4); S.plots[idx].planted=Date.now(); sfx('buy'); notif('🧪 ปุ๋ย! เร่งโต 60%!'); }
+  else notif('🧪 ไม่มีแปลงกำลังโต!');
+  updateDisplay();
+}
+
+function farmTick(){
+  let ch=false;
+  S.plots.forEach((pl,i)=>{ if(pl&&!pl.ready&&(Date.now()-pl.planted)/1000>=pl.gt){ S.plots[i].ready=true; ch=true; } });
+  if(ch){ renderFarmCells(); renderSceneFarm(); notif('🌾 พืชพร้อมเก็บเกี่ยว!'); }
+  else S.plots.forEach((pl,i)=>{ const c=document.getElementById('fc'+i); if(c&&pl&&!pl.ready){ const rem=Math.max(0,pl.gt-(Date.now()-pl.planted)/1000); const t=c.querySelector('.ftimer'); if(t) t.textContent=rem.toFixed(0)+'s'; } });
+}
+
+// ── REBIRTH ──
+function doRebirth(){
+  ensureCtx(); if(S.gold<1000000) return;
+  if(!confirm('⚠️ Rebirth จะรีเซ็ต Gold & Upgrades แต่ได้ Prestige +1 (+10% Gold ถาวร)')) return;
+  S.prestige++; S.pBonus=1+S.prestige*.1; S.gold=0; S.gps=0; S.clickPower=1; S.rebirths++;
+  S.plots=Array(10).fill(null); Object.keys(UC).forEach(k=>delete UC[k]);
+  sfx('rebirth'); notif(`✨ Rebirth! Prestige ${S.prestige} | +${S.prestige*10}% Bonus!`);
+  renderUpgrades(); renderFarmCells(); renderSceneFarm(); renderCharGrid(); updateDisplay();
+}
+
+// ── TABS ──
+function switchBTab(id,btn){
+  document.querySelectorAll('.btab').forEach(b=>b.classList.remove('on'));
+  document.querySelectorAll('.bcon').forEach(c=>c.classList.remove('on'));
+  btn.classList.add('on'); document.getElementById('bcon-'+id).classList.add('on');
+}
+
+// ── NOTIF ──
+let nt=null;
+function notif(txt){
+  const o=document.querySelector('.notif'); if(o) o.remove();
+  clearTimeout(nt);
+  const d=document.createElement('div'); d.className='notif'; d.textContent=txt;
+  document.body.appendChild(d); nt=setTimeout(()=>d.remove(),2900);
+}
+
+// ── START ──
+init();
+
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'){ e.preventDefault(); const h=document.getElementById('hero'); const r=h.getBoundingClientRect(); handleClick({clientX:r.left+r.width/2,clientY:r.top+r.height/2}); }
+  if(e.code==='KeyM') toggleMusic();
+});
+</script>
+</body>
+</html>
